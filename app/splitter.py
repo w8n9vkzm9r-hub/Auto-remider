@@ -20,8 +20,27 @@ def compute_split(receipt, n_members, exceptions=None):
     戻り値: {"detail": [...], "per_member": [...], "total": int}
     """
     exceptions = exceptions or {}
-    items = receipt["items"]
+    items = receipt.get("items") or []
+    total = receipt["total"]
+    if not items:
+        # 合計のみの領収書スクショなど、品目が読めない場合：合計を均等割りする
+        shares = split_yen(total, n_members)
+        return {
+            "detail": [
+                {
+                    "item": "合計（品目なし）",
+                    "amount_incl_tax": total,
+                    "payers": list(range(n_members)),
+                    "shares": shares,
+                }
+            ],
+            "per_member": shares,
+            "total": total,
+            "total_only": True,
+        }
     subtotal = sum(i["amount"] for i in items)
+    receipt = {**receipt, "subtotal": receipt.get("subtotal", subtotal),
+               "tax": receipt.get("tax", 0)}
     if subtotal != receipt["subtotal"]:
         raise ValueError("品目合計と小計が不一致")
 
@@ -51,4 +70,5 @@ def compute_split(receipt, n_members, exceptions=None):
 
     if sum(totals) != receipt["total"]:
         raise ValueError("配分合計とレシート合計が不一致")
-    return {"detail": detail, "per_member": totals, "total": receipt["total"]}
+    return {"detail": detail, "per_member": totals, "total": receipt["total"],
+            "total_only": False}
