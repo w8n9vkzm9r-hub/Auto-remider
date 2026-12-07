@@ -52,6 +52,8 @@ def remember_member(state, user_id):
 def format_result(receipt, result, n_members):
     lines = [f"🧾 {receipt.get('store', 'レシート')}"]
     lines.append(f"合計 ¥{result['total']:,} を {n_members}人で割り勘")
+    if result.get("total_only"):
+        lines.append("※品目が読み取れなかったため、合計を均等割りしています")
     lines.append("")
     lines.append("【品目（税込）】")
     for d in result["detail"]:
@@ -110,7 +112,7 @@ async def webhook(request: Request, background_tasks: BackgroundTasks):
 
         if message.get("type") == "image":
             # まず即時リプライ（無料）で受け付けを伝え、重い処理は裏で回す
-            line_api.reply_message(event["replyToken"], "レシートを読み取り中です…")
+            line_api.reply_message(event["replyToken"], "レシート／領収書を読み取り中です…")
             background_tasks.add_task(process_receipt_image, group_id, message["id"])
         elif message.get("type") == "text":
             m = re.fullmatch(r"\s*(\d+)\s*人\s*", message.get("text", ""))
